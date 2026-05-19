@@ -1,0 +1,46 @@
+name: 🎯 Job Hunter Daily
+
+on:
+  schedule:
+    # Chaque jour à 07h00 UTC (08h00 Paris / 08h00 Alger)
+    - cron: "0 7 * * *"
+  workflow_dispatch: # Permet aussi de lancer manuellement depuis GitHub
+
+jobs:
+  search-jobs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: 📥 Checkout repo
+        uses: actions/checkout@v4
+
+      - name: 🐍 Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 📦 Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 🔍 Run Job Search
+        env:
+          EMAIL_SENDER: ${{ secrets.EMAIL_SENDER }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          EMAIL_RECIPIENT: ${{ secrets.EMAIL_RECIPIENT }}
+        run: python scripts/job_search.py
+
+      - name: 📤 Upload HTML Report as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-report-${{ github.run_id }}
+          path: reports/*.html
+          retention-days: 7
+
+      - name: 💾 Commit JSON report to repo (optionnel)
+        run: |
+          git config --global user.name "Job Hunter Bot"
+          git config --global user.email "bot@jobhunter.local"
+          git add reports/ || true
+          git diff --staged --quiet || git commit -m "📊 Rapport offres $(date +'%Y-%m-%d')"
+          git push || true
